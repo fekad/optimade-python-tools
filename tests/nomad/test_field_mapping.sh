@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # Test Suite: Field Mapping (PR #1 TODO)
-# Tests bidirectional field mapping between OPTIMADE and NOMAD Elasticsearch
+# Tests bidirectional field mapping between OPTIMADE and NOMAD, as served through
+# NOMAD's Graph API (see optimade/server/entry_collections/nomad_graph.py)
 #
 
 BASE_URL="http://localhost:5000/v1"

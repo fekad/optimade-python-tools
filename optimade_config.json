@@ -1,8 +1,8 @@
 {
     "debug": false,
-    "database_backend": "elasticsearch",
-    "elastic_hosts": ["localhost:9200"],
-    "elastic_index": "nomad",
+    "database_backend": "nomad_graph",
+    "nomad_base_url": "http://localhost:8000/api/v1",
+    "insert_test_data": false,
     "base_url": "http://localhost:5000",
 
     "implementation": {

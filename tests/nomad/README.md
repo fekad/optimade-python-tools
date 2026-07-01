@@ -2,10 +2,12 @@
 
 This directory contains test suites validating the completion of PR #1 TODOs for the NOMAD OPTIMADE translation service.
 
+**Architecture note**: this service talks to NOMAD's own Graph API (`POST {nomad_base_url}/graph/query`), not a private Elasticsearch index. OPTIMADE filter strings are forwarded as-is to NOMAD's `optimade_filter` search query criterion (`nomad.search._api_to_es_query`), which NOMAD parses and validates server-side using its own OPTIMADE filter parser — see `optimade/server/entry_collections/nomad_graph.py`. This matches the original PR #1 goal of translating OPTIMADE queries into NOMAD's "graph" query, in place of the earlier direct-Elasticsearch implementation. Only the `/structures` endpoint is meaningfully served this way; `/links` and `/references` have no NOMAD-side equivalent and are out of scope here.
+
 ## Test Suites
 
 ### 1. Query Translation (`test_query_translation.sh`)
-Tests that all OPTIMADE filter operators correctly translate to Elasticsearch queries.
+Tests that all OPTIMADE filter operators correctly translate through NOMAD's Graph API.
 
 **Covers**:
 - Basic equality operators (`=`, `!=`)
@@ -21,7 +23,7 @@ Tests that all OPTIMADE filter operators correctly translate to Elasticsearch qu
 **PR #1 TODO**: ✅ Query translation
 
 ### 2. Field Mapping (`test_field_mapping.sh`)
-Tests bidirectional field mapping between OPTIMADE and NOMAD Elasticsearch schema.
+Tests bidirectional field mapping between OPTIMADE and NOMAD's schema, as served through NOMAD's Graph API.
 
 **Covers**:
 - Response field names (NOMAD → OPTIMADE)
@@ -82,18 +84,19 @@ Tests OPTIMADE JSON:API response formatting.
 
 ### Prerequisites
 
-1. **Start NOMAD services**:
+1. **Start NOMAD services** (Docker dependencies, then the NOMAD backend itself):
    ```bash
    cd /path/to/nomad-distro-schema
    docker compose up -d
+   uv run poe start   # requires services.mode: development in nomad.yaml
    ```
 
-2. **Verify Elasticsearch is running**:
+2. **Verify the NOMAD API is running**:
    ```bash
-   curl http://localhost:9200/_cluster/health
+   curl http://localhost:8000/api/v1/info
    ```
 
-3. **Start OPTIMADE translation service**:
+3. **Start OPTIMADE translation service** (configured via `optimade_config.json`'s `nomad_base_url`):
    ```bash
    cd packages/optimade-python-tools
    ./run.sh
@@ -170,32 +173,31 @@ cd packages/optimade-python-tools
 # Look for errors in output
 ```
 
-### Elasticsearch Connection Errors
+### NOMAD Graph API Connection Errors
 
 ```bash
-# Verify Elasticsearch is accessible
-curl http://localhost:9200
+# Verify the NOMAD API is accessible
+curl http://localhost:8000/api/v1/info
 
-# Check index exists
-curl http://localhost:9200/nomad
-
-# Verify data exists
-curl "http://localhost:9200/nomad/_count"
+# Try the same query NomadGraphCollection sends, directly against NOMAD
+curl -X POST http://localhost:8000/api/v1/graph/query \
+  -H "Content-Type: application/json" \
+  -d '{"search": {"m_request": {"query": {"query": {"optimade_filter": "elements HAS \"Si\""}, "pagination": {"page_size": 1}}, "directive": "plain"}}}'
 ```
 
 ### Field Mapping Errors
 
 If field mapping tests fail:
-1. Check `optimade_config.json` aliases match actual Elasticsearch fields
-2. Verify with: `curl "http://localhost:9200/nomad/_search?size=1" | jq '.hits.hits[0]._source'`
+1. Check `optimade_config.json` aliases match actual NOMAD search fields (e.g. `results.material.*`)
+2. Verify with: `curl "http://localhost:8000/api/v1/entries/query?page_size=1" | jq '.data[0]'`
 3. Update aliases in config to match actual paths
 
 ### No Data Returned
 
 If queries return empty results:
-1. Verify NOMAD has processed entries
-2. Check Elasticsearch index contains data
-3. Verify field paths in config match data structure
+1. Verify NOMAD has processed entries (`curl http://localhost:8000/api/v1/entries/query`)
+2. Verify field paths in config match NOMAD's search schema
+3. Confirm `nomad_base_url` in `optimade_config.json` points at the running NOMAD backend
 
 ## Next Steps
 

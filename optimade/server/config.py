@@ -61,7 +61,8 @@ class LogLevel(Enum):
 class SupportedBackend(Enum):
     """Enumeration of supported database backends
 
-    - `elastic`: [Elasticsearch](https://www.elastic.co/).
+    - `nomad_graph`: NOMAD's own Graph API (`/api/v1/graph/query`), which forwards
+        OPTIMADE filters to NOMAD's `optimade_filter` search query criterion.
     - `mongodb`: [MongoDB](https://www.mongodb.com/).
     - `mongomock`: Also MongoDB, but instead of using the
         [`pymongo`](https://pymongo.readthedocs.io/) driver to connect to a live Mongo
@@ -71,7 +72,7 @@ class SupportedBackend(Enum):
 
     """
 
-    ELASTIC = "elastic"
+    NOMAD_GRAPH = "nomad_graph"
     MONGODB = "mongodb"
     MONGOMOCK = "mongomock"
 
@@ -237,10 +238,23 @@ class ServerConfig(BaseSettings):
         ),
     ] = SupportedBackend.MONGOMOCK
 
-    elastic_hosts: Annotated[
-        str | list[str] | dict[str, Any] | list[dict[str, Any]] | None,
+    nomad_base_url: Annotated[
+        str,
         Field(
-            description="Host settings to pass through to the `Elasticsearch` class."
+            description=(
+                "Base URL of the NOMAD API (e.g. 'http://localhost:8000/api/v1') to "
+                "query through the `nomad_graph` database backend."
+            )
+        ),
+    ] = "http://localhost:8000/api/v1"
+
+    nomad_api_token: Annotated[
+        str | None,
+        Field(
+            description=(
+                "Optional bearer token used to authenticate against `nomad_base_url` "
+                "when using the `nomad_graph` database backend."
+            )
         ),
     ] = None
 

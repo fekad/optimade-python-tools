@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # Test Suite: Query Translation (PR #1 TODO)
-# Tests OPTIMADE filter operators translate correctly to Elasticsearch queries
+# Tests OPTIMADE filter operators translate correctly through NOMAD's Graph API,
+# via the `optimade_filter` query criterion (nomad.search._api_to_es_query).
 #
 
 BASE_URL="http://localhost:5000/v1"
@@ -124,6 +125,6 @@ if [ $FAILED -eq 0 ]; then
     echo "✓ All query translation tests passed!"
     exit 0
 else
-    echo "✗ Some tests failed. Check configuration and Elasticsearch connection."
+    echo "✗ Some tests failed. Check configuration and the NOMAD Graph API connection (nomad_base_url)."
     exit 1
 fi
