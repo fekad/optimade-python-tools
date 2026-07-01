@@ -27,6 +27,13 @@ test_query() {
     body=$(echo "$response" | sed '$d')
 
     if [ "$http_code" -eq "$expected_status" ]; then
+        if [ "$expected_status" -ne 200 ]; then
+            # Error responses (e.g. 501 for unsupported operators) don't have the
+            # meta/data/links shape - just matching the status code is sufficient.
+            echo "✓ PASSED"
+            ((PASSED++))
+            return 0
+        fi
         # Check if response has required OPTIMADE fields
         if echo "$body" | jq -e '.meta and .data and .links' > /dev/null 2>&1; then
             echo "✓ PASSED"
@@ -83,21 +90,29 @@ test_query "Complex boolean" "filter=(elements HAS 'Si' OR elements HAS 'Ge') AN
 test_query "NOT operator" "filter=NOT elements HAS 'Si'"
 echo ""
 
-echo "6. String Operators"
-echo "-------------------"
-test_query "CONTAINS operator" "filter=chemical_formula_reduced CONTAINS 'Si'"
-test_query "STARTS operator" "filter=chemical_formula_reduced STARTS 'Si'"
-test_query "ENDS operator" "filter=chemical_formula_reduced ENDS 'O2'"
+echo "6. String Operators (unsupported by the NOMAD Graph API backend)"
+echo "------------------------------------------------------------------"
+# CONTAINS/STARTS/ENDS have no substring/prefix/suffix criterion in NOMAD's
+# public search API, so NomadGraphTransformer raises NotImplementedError,
+# surfaced as HTTP 501 per the OPTIMADE spec (optimade/server/exception_handlers.py).
+test_query "CONTAINS operator" "filter=chemical_formula_reduced CONTAINS 'Si'" 501
+test_query "STARTS operator" "filter=chemical_formula_reduced STARTS 'Si'" 501
+test_query "ENDS operator" "filter=chemical_formula_reduced ENDS 'O2'" 501
 echo ""
 
-echo "7. Property Checks"
-echo "------------------"
-test_query "IS KNOWN" "filter=chemical_formula_reduced IS KNOWN"
-test_query "IS UNKNOWN" "filter=chemical_formula_hill IS UNKNOWN"
+echo "7. Property Checks (unsupported by the NOMAD Graph API backend)"
+echo "-----------------------------------------------------------------"
+# IS KNOWN/UNKNOWN have no exists-style criterion in NOMAD's public search API.
+test_query "IS KNOWN" "filter=chemical_formula_reduced IS KNOWN" 501
+test_query "IS UNKNOWN" "filter=chemical_formula_hill IS UNKNOWN" 501
 echo ""
 
 echo "8. LENGTH Operator"
 echo "------------------"
+# Note: as of this writing, the bundled grammar (optimade/grammar/*.lark) does not
+# tokenize the LENGTH keyword at all (a pre-existing parser-level gap, unrelated to
+# the backend/transformer - confirmed independent of ES vs NOMAD Graph API choice).
+# These are expected to fail until that grammar gap is fixed separately.
 test_query "LENGTH of elements" "filter=LENGTH elements=2"
 test_query "LENGTH with comparison" "filter=LENGTH elements>1"
 echo ""

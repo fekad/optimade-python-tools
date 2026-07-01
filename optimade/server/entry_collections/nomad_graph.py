@@ -1,26 +1,23 @@
 from typing import Any, Optional
 
 import requests
-from lark import Transformer
 
+from optimade.filtertransformers.nomad_graph import NomadGraphTransformer
 from optimade.models import EntryResource
 from optimade.server.config import ServerConfig
 from optimade.server.entry_collections import EntryCollection, PaginationMechanism
 from optimade.server.logger import get_logger
 from optimade.server.mappers import BaseResourceMapper
-from optimade.server.query_params import EntryListingQueryParams, SingleEntryQueryParams
 
 
 class NomadGraphCollection(EntryCollection):
     """Queries NOMAD's own Graph API (`POST {nomad_base_url}/graph/query`) instead of
     a private Elasticsearch index.
 
-    NOMAD's search query model already accepts a raw OPTIMADE filter string as a
-    first-class criterion (`optimade_filter`, see `nomad.search._api_to_es_query`,
-    backed by NOMAD's own `nomad.app.optimade.filterparser`). This means the OPTIMADE
-    filter string can be forwarded to NOMAD as-is and parsed/validated server-side,
-    so no local filter-AST-to-query transformer is needed here, unlike the Mongo and
-    (former) Elasticsearch backends.
+    OPTIMADE filters are compiled locally into NOMAD's own native search criteria
+    dict by `NomadGraphTransformer`, targeting `results.material` (NOMAD's regular,
+    actively-maintained materials data) rather than NOMAD's `optimade_filter` query
+    criterion, which queries the `OptimadeEntry` section slated for deprecation.
     """
 
     pagination_mechanism = PaginationMechanism("page_offset")
@@ -36,9 +33,7 @@ class NomadGraphCollection(EntryCollection):
         super().__init__(
             resource_cls=resource_cls,
             resource_mapper=resource_mapper,
-            # Unused: filters are forwarded to NOMAD as a raw string rather than
-            # compiled locally, see `handle_query_params` below.
-            transformer=Transformer(),
+            transformer=NomadGraphTransformer(mapper=resource_mapper),
             config=config,
         )
 
@@ -52,17 +47,6 @@ class NomadGraphCollection(EntryCollection):
         get_logger().info(
             "Using: NOMAD Graph API backend at %s", config.nomad_base_url
         )
-
-    def handle_query_params(
-        self, params: EntryListingQueryParams | SingleEntryQueryParams
-    ) -> dict[str, Any]:
-        """As the base implementation, but the parsed/compiled `filter` AST is
-        replaced with the original filter string: NOMAD parses and validates
-        OPTIMADE filters itself via its `optimade_filter` query criterion.
-        """
-        criteria = super().handle_query_params(params)
-        criteria["filter"] = getattr(params, "filter", None)
-        return criteria
 
     def count(self, *args: Any, **kwargs: Any) -> int:
         raise NotImplementedError
@@ -104,9 +88,9 @@ class NomadGraphCollection(EntryCollection):
     def _run_db_query(
         self, criteria: dict[str, Any], single_entry: bool = False
     ) -> tuple[list[dict[str, Any]], int | None, bool]:
-        query: dict[str, Any] = {}
-        if criteria.get("filter"):
-            query["optimade_filter"] = criteria["filter"]
+        # `criteria["filter"]` is already a NOMAD-native query dict, compiled by
+        # `NomadGraphTransformer` (or `{}` if no filter was given).
+        query: dict[str, Any] = criteria.get("filter") or {}
 
         limit = criteria.get("limit", self.config.page_limit)
         page_offset = criteria.get("skip", 0) or 0
