@@ -109,12 +109,10 @@ echo ""
 
 echo "8. LENGTH Operator"
 echo "------------------"
-# Note: as of this writing, the bundled grammar (optimade/grammar/*.lark) does not
-# tokenize the LENGTH keyword at all (a pre-existing parser-level gap, unrelated to
-# the backend/transformer - confirmed independent of ES vs NOMAD Graph API choice).
-# These are expected to fail until that grammar gap is fixed separately.
-test_query "LENGTH of elements" "filter=LENGTH elements=2"
-test_query "LENGTH with comparison" "filter=LENGTH elements>1"
+# Note: OPTIMADE's grammar is property-first, i.e. "elements LENGTH = 2", not
+# "LENGTH elements = 2" (confirmed via optimade.filterparser.LarkParser().parse()).
+test_query "LENGTH of elements" "filter=elements LENGTH=2"
+test_query "LENGTH with comparison" "filter=elements LENGTH>1"
 echo ""
 
 echo "9. Provider-Specific Fields"
