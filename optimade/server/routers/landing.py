@@ -2,9 +2,8 @@
 
 from pathlib import Path
 
-from fastapi import Request
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
-from starlette.routing import Route, Router
 
 from optimade import __api_version__
 from optimade.server.config import ServerConfig
@@ -85,11 +84,12 @@ def render_landing_page(
     return resp
 
 
+router = APIRouter(redirect_slashes=True)
+
+
+@router.get("/")
 async def landing(request: Request):
     """Show landing page when the base URL is accessed."""
     return render_landing_page(
         request.app.state.config, request.app.state.entry_collections, str(request.url)
     )
-
-
-router = Router(routes=[Route("/", endpoint=landing)])

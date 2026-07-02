@@ -242,8 +242,11 @@ class ServerConfig(BaseSettings):
         str,
         Field(
             description=(
-                "Base URL of the NOMAD API (e.g. 'http://localhost:8000/api/v1') to "
-                "query through the `nomad_graph` database backend."
+                "Base URL of the NOMAD API to query through the `nomad_graph` "
+                "database backend. Note NOMAD's default `api_base_path` is "
+                "`/nomad-oasis` (nomad.config.models.config.Config.api_base_path), "
+                "e.g. 'http://localhost:8000/nomad-oasis/api/v1' - confirmed against "
+                "a live instance, not just '/api/v1'."
             )
         ),
     ] = "http://localhost:8000/api/v1"
@@ -611,3 +614,9 @@ Otherwise, the license will be given as the provided URL and no SPDX identifier 
             ConfigFileSettingsSource(settings_cls),
             file_secret_settings,
         )
+
+
+CONFIG = ServerConfig()
+"""Module-level singleton, for consumers (e.g. NOMAD's own embedded OPTIMADE app,
+`nomad/app/optimade/__init__.py`) that import and mutate a shared `ServerConfig`
+instance directly, rather than constructing their own."""

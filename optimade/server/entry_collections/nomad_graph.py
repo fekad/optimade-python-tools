@@ -60,7 +60,8 @@ class NomadGraphCollection(EntryCollection):
                 "required": {"include": ["entry_id"]},
             }
         )
-        return response.get("pagination", {}).get("total", 0)
+        m_response, _ = self._split_search_response(response)
+        return m_response.get("pagination", {}).get("total", 0)
 
     def insert(self, data: list[EntryResource | dict]) -> None:
         raise NotImplementedError(
@@ -71,7 +72,9 @@ class NomadGraphCollection(EntryCollection):
     def _graph_search(self, metadata_query: dict[str, Any]) -> dict[str, Any]:
         """POSTs a `search`-rooted request to NOMAD's Graph API and returns the
         `search` node of the response: a dict mapping matched `entry_id`s to their
-        (metadata-only) documents, plus a sibling `pagination` key.
+        (metadata-only) documents, plus a sibling `m_response` key carrying
+        response metadata (including `pagination`) - confirmed against a live
+        NOMAD instance, not assumed.
         """
         response = self.session.post(
             f"{self.config.nomad_base_url}/graph/query",
@@ -84,6 +87,19 @@ class NomadGraphCollection(EntryCollection):
         )
         response.raise_for_status()
         return response.json()["search"]
+
+    @staticmethod
+    def _split_search_response(
+        search_response: dict[str, Any],
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Splits a `_graph_search()` result into its `m_response` metadata
+        (containing `pagination`) and the list of matched entry documents.
+        """
+        m_response = search_response.get("m_response", {})
+        entries = [
+            doc for key, doc in search_response.items() if key != "m_response"
+        ]
+        return m_response, entries
 
     def _run_db_query(
         self, criteria: dict[str, Any], single_entry: bool = False
@@ -104,10 +120,26 @@ class NomadGraphCollection(EntryCollection):
 
         # As with the Mongo/Elasticsearch backends: fetch all fields known to the
         # mapper and let `EntryCollection.find()` trim to the requested subset.
+        # Unlike Mongo/ES though, NOMAD validates `required.include` against its own
+        # registered search quantities and rejects anything else with a 422
+        # ("X is not a doc quantity") - confirmed live. `self.all_fields` includes
+        # every standard OPTIMADE attribute (`immutable_id`, `species`,
+        # `structure_features`, optional `space_group_*` fields, etc.), most of which
+        # have no configured alias and would be sent as their bare OPTIMADE name -
+        # never a real NOMAD path. So only fields with an actual alias/mapping
+        # (`get_backend_field(field) != field`) are included; `type`/`relationships`/
+        # `links` are also excluded outright, since they're pure OPTIMADE/JSON:API
+        # concepts with no backend quantity at all (`type` is synthesized in
+        # `map_back()`; `relationships`/`links` aren't populated by this mapper).
+        non_backend_fields = self.resource_mapper.TOP_LEVEL_NON_ATTRIBUTES_FIELDS - {
+            "id"
+        }
         all_aliased_fields = sorted(
             {
                 self.resource_mapper.get_backend_field(field)
                 for field in self.all_fields
+                if field not in non_backend_fields
+                and self.resource_mapper.get_backend_field(field) != field
             }
         )
 
@@ -120,8 +152,8 @@ class NomadGraphCollection(EntryCollection):
             }
         )
 
-        pagination_response = response.pop("pagination", {})
-        results = list(response.values())
+        m_response, results = self._split_search_response(response)
+        pagination_response = m_response.get("pagination", {})
 
         data_returned = pagination_response.get("total")
         if data_returned is None:

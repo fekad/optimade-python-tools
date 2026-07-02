@@ -1,7 +1,7 @@
 {
     "debug": false,
     "database_backend": "nomad_graph",
-    "nomad_base_url": "http://localhost:8000/api/v1",
+    "nomad_base_url": "http://localhost:8000/nomad-oasis/api/v1",
     "insert_test_data": false,
     "base_url": "http://localhost:5000",
 
@@ -25,7 +25,6 @@
     "aliases": {
         "structures": {
             "id": "entry_id",
-            "immutable_id": "_id",
             "chemical_formula_descriptive": "results.material.chemical_formula_descriptive",
             "chemical_formula_reduced": "results.material.chemical_formula_reduced",
             "chemical_formula_anonymous": "results.material.chemical_formula_anonymous",
@@ -45,25 +44,12 @@
         "structures": [
             "upload_id",
             "entry_id",
-            "upload_create_time",
-            "band_gap",
-            "total_energy",
-            "formation_energy",
-            "space_group_symbol",
-            "space_group_number",
-            "wyckoff_symbols",
-            "method",
-            "dft_functional",
-            "basis_set",
-            "simulation_program",
-            "simulation_program_version",
-            {"name": "chemsys", "type": "string", "description": "A string representing the chemical system in an ordered fashion"}
+            "upload_create_time"
         ]
     },
 
     "length_aliases": {
         "structures": {
-            "chemsys": "nelements",
             "cartesian_site_positions": "nsites",
             "species_at_sites": "nsites"
         }
