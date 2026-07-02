@@ -37,6 +37,16 @@ echo "-------------------------------------------"
 # Get a sample structure
 SAMPLE_RESPONSE=$(curl -s "$BASE_URL/structures?page_limit=1")
 
+# Almost every test below inspects .data[0], so an empty database cannot
+# meaningfully exercise the field mapping - bail out clearly instead of
+# reporting misleading failures.
+DATA_AVAILABLE=$(echo "$SAMPLE_RESPONSE" | jq -r '.meta.data_available // 0')
+if [ "$DATA_AVAILABLE" -eq 0 ]; then
+    echo "SKIPPED: the NOMAD instance has no entries (meta.data_available = 0)."
+    echo "Upload and process at least one entry, then re-run this suite."
+    exit 0
+fi
+
 # Check that response uses OPTIMADE field names, not backend names
 test_field_mapping "Response has OPTIMADE field names" \
     "echo '$SAMPLE_RESPONSE' | jq -e '.data[0].attributes | has(\"chemical_formula_reduced\")' > /dev/null"
@@ -64,10 +74,10 @@ test_field_mapping "Response field filtering works" \
 test_field_mapping "Only requested fields in response" \
     "[ \$(echo '$FILTERED_RESPONSE' | jq '.data[0].attributes | keys | length') -le 5 ]"
 
-test_field_mapping "Requested field 'elements' present" \
+test_field_mapping "Requested field \"elements\" present" \
     "echo '$FILTERED_RESPONSE' | jq -e '.data[0].attributes | has(\"elements\")' > /dev/null"
 
-test_field_mapping "Requested field 'nelements' present" \
+test_field_mapping "Requested field \"nelements\" present" \
     "echo '$FILTERED_RESPONSE' | jq -e '.data[0].attributes | has(\"nelements\")' > /dev/null"
 
 echo ""
@@ -106,12 +116,12 @@ echo "5. Query Field Mapping (OPTIMADE → Backend)"
 echo "--------------------------------------------"
 
 # Test that queries use OPTIMADE names but work correctly
-QUERY_RESPONSE=$(curl -s "$BASE_URL/structures?filter=elements HAS 'Si'&page_limit=5")
+QUERY_RESPONSE=$(curl -s "$BASE_URL/structures?filter=elements HAS \"Si\"&page_limit=5")
 
-test_field_mapping "Query with OPTIMADE field 'elements' works" \
+test_field_mapping "Query with OPTIMADE field \"elements\" works" \
     "echo '$QUERY_RESPONSE' | jq -e '.data | length > 0' > /dev/null"
 
-test_field_mapping "Query result contains 'Si'" \
+test_field_mapping "Query result contains \"Si\"" \
     "echo '$QUERY_RESPONSE' | jq -e '.data[].attributes.elements[] | select(. == \"Si\")' > /dev/null"
 
 echo ""

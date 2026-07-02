@@ -31,19 +31,14 @@
             "chemical_formula_hill": "results.material.chemical_formula_hill",
             "elements": "results.material.elements",
             "nelements": "results.material.n_elements",
-            "dimension_types": "results.material.structure_original.dimension_types",
-            "nperiodic_dimensions": "results.material.structure_original.nperiodic_dimensions",
-            "lattice_vectors": "results.material.structure_original.lattice_vectors",
-            "cartesian_site_positions": "results.material.structure_original.cartesian_site_positions",
-            "nsites": "results.material.structure_original.n_sites",
-            "species_at_sites": "results.material.structure_original.species_at_sites"
+            "nperiodic_dimensions": "results.properties.structures.structure_original.nperiodic_dimensions",
+            "nsites": "results.properties.structures.structure_original.n_sites"
         }
     },
 
     "provider_fields": {
         "structures": [
             "upload_id",
-            "entry_id",
             "upload_create_time"
         ]
     },

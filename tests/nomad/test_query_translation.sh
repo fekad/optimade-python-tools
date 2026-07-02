@@ -22,7 +22,16 @@ test_query() {
 
     echo -n "Testing: $description... "
 
-    response=$(curl -s -w "\n%{http_code}" "$BASE_URL/structures?$query" 2>/dev/null)
+    # Build the request with --data-urlencode: filters contain spaces and
+    # double quotes, which are not valid raw in an HTTP request line.
+    local curl_args=()
+    local param
+    IFS='&' read -ra params <<< "$query"
+    for param in "${params[@]}"; do
+        curl_args+=(--data-urlencode "$param")
+    done
+
+    response=$(curl -sG -w "\n%{http_code}" "${curl_args[@]}" "$BASE_URL/structures" 2>/dev/null)
     http_code=$(echo "$response" | tail -n1)
     body=$(echo "$response" | sed '$d')
 
@@ -55,8 +64,8 @@ test_query() {
 
 echo "1. Basic Equality Operators"
 echo "----------------------------"
-test_query "Filter by single element" "filter=elements='Si'"
-test_query "Filter by formula" "filter=chemical_formula_reduced='SiO2'"
+test_query "Filter by single element" "filter=elements=\"Si\""
+test_query "Filter by formula" "filter=chemical_formula_reduced=\"SiO2\""
 test_query "Filter by nelements" "filter=nelements=2"
 echo ""
 
@@ -77,17 +86,17 @@ echo ""
 
 echo "4. HAS Operators"
 echo "----------------"
-test_query "HAS single element" "filter=elements HAS 'Si'"
-test_query "HAS ALL multiple elements" "filter=elements HAS ALL 'Si','O'"
-test_query "HAS ANY multiple elements" "filter=elements HAS ANY 'C','Si','Ge'"
+test_query "HAS single element" "filter=elements HAS \"Si\""
+test_query "HAS ALL multiple elements" "filter=elements HAS ALL \"Si\",\"O\""
+test_query "HAS ANY multiple elements" "filter=elements HAS ANY \"C\",\"Si\",\"Ge\""
 echo ""
 
 echo "5. Boolean Operators (AND, OR, NOT)"
 echo "------------------------------------"
-test_query "AND operator" "filter=elements HAS 'Si' AND nelements=1"
-test_query "OR operator" "filter=elements HAS 'Si' OR elements HAS 'Ge'"
-test_query "Complex boolean" "filter=(elements HAS 'Si' OR elements HAS 'Ge') AND nelements=1"
-test_query "NOT operator" "filter=NOT elements HAS 'Si'"
+test_query "AND operator" "filter=elements HAS \"Si\" AND nelements=1"
+test_query "OR operator" "filter=elements HAS \"Si\" OR elements HAS \"Ge\""
+test_query "Complex boolean" "filter=(elements HAS \"Si\" OR elements HAS \"Ge\") AND nelements=1"
+test_query "NOT operator" "filter=NOT elements HAS \"Si\""
 echo ""
 
 echo "6. String Operators (unsupported by the NOMAD Graph API backend)"
@@ -95,9 +104,9 @@ echo "------------------------------------------------------------------"
 # CONTAINS/STARTS/ENDS have no substring/prefix/suffix criterion in NOMAD's
 # public search API, so NomadGraphTransformer raises NotImplementedError,
 # surfaced as HTTP 501 per the OPTIMADE spec (optimade/server/exception_handlers.py).
-test_query "CONTAINS operator" "filter=chemical_formula_reduced CONTAINS 'Si'" 501
-test_query "STARTS operator" "filter=chemical_formula_reduced STARTS 'Si'" 501
-test_query "ENDS operator" "filter=chemical_formula_reduced ENDS 'O2'" 501
+test_query "CONTAINS operator" "filter=chemical_formula_reduced CONTAINS \"Si\"" 501
+test_query "STARTS operator" "filter=chemical_formula_reduced STARTS \"Si\"" 501
+test_query "ENDS operator" "filter=chemical_formula_reduced ENDS \"O2\"" 501
 echo ""
 
 echo "7. Property Checks (unsupported by the NOMAD Graph API backend)"
@@ -117,14 +126,20 @@ echo ""
 
 echo "9. Provider-Specific Fields"
 echo "---------------------------"
-test_query "Provider field filter" "filter=_nomad_band_gap>2.0" 200
-test_query "Provider field equality" "filter=_nomad_upload_id='test'" 200
+# _nomad_band_gap was removed from provider_fields (bare "band_gap" is not a real
+# NOMAD search quantity); an unknown field of our own provider prefix must be
+# rejected with 400 per the OPTIMADE spec.
+test_query "Unknown provider field rejected" "filter=_nomad_band_gap>2.0" 400
+test_query "Provider field equality" "filter=_nomad_upload_id=\"test\"" 200
+# entry_id is served as the standard OPTIMADE id (aliases: id -> entry_id),
+# deliberately NOT duplicated as a _nomad_entry_id provider field.
+test_query "id filter (aliased to entry_id)" "filter=id=\"test\"" 200
 echo ""
 
 echo "10. Complex Nested Queries"
 echo "--------------------------"
-test_query "Multi-condition query" "filter=elements HAS ALL 'Si','O' AND nelements=2 AND nperiodic_dimensions=3"
-test_query "Deep boolean nesting" "filter=((elements HAS 'Si' OR elements HAS 'Ge') AND nelements<3) OR (elements HAS 'C' AND nelements=1)"
+test_query "Multi-condition query" "filter=elements HAS ALL \"Si\",\"O\" AND nelements=2 AND nperiodic_dimensions=3"
+test_query "Deep boolean nesting" "filter=((elements HAS \"Si\" OR elements HAS \"Ge\") AND nelements<3) OR (elements HAS \"C\" AND nelements=1)"
 echo ""
 
 echo "========================================="
