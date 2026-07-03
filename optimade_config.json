@@ -1,39 +1,57 @@
 {
-    "debug": true,
-    "default_db": "test_server",
+    "debug": false,
+    "database_backend": "nomad_graph",
+    "nomad_base_url": "http://localhost:8000/nomad-oasis/api/v1",
+    "insert_test_data": false,
     "base_url": "http://localhost:5000",
+
     "implementation": {
-        "name": "Interface for NOMAD calculations database",
-        "source_url": "https://github.com/Materials-Consortia/optimade-python-tools",
-        "issue_tracker": "https://github.com/Materials-Consortia/optimade-python-tools/issues",
-        "homepage": "https://nomad-lab.eu/prod/v1/gui/search/calculations",
+        "name": "OPTIMADE Translation Service for NOMAD",
+        "source_url": "https://github.com/fekad/optimade-python-tools",
+        "issue_tracker": "https://github.com/fekad/optimade-python-tools/issues",
+        "homepage": "https://nomad-lab.eu",
         "maintainer": {"email": "support@nomad-lab.eu"}
     },
+
     "provider": {
-        "name": "NOMAD",
-        "description": "Interface for the NOMAD calculations database",
         "prefix": "nomad",
+        "name": "NOMAD Repository and Archive",
+        "description": "NOMAD (Novel Materials Discovery) Laboratory data repository for computational materials science",
         "homepage": "https://nomad-lab.eu"
     },
-    "index_base_url": "http://localhost:5001",
-    "provider_fields": {
-        "structures": [
-            "band_gap",
-            {"name": "chemsys", "type": "string", "description": "A string representing the chemical system in an ordered fashion"}
-        ]
-    },
+
+    "index_base_url": "http://localhost:5000",
+
     "aliases": {
         "structures": {
-            "id": "task_id",
-            "immutable_id": "_id",
-            "chemical_formula_descriptive": "pretty_formula",
-            "chemical_formula_reduced": "pretty_formula",
-            "chemical_formula_anonymous": "formula_anonymous"
+            "id": "entry_id",
+            "last_modified": "last_processing_time",
+            "elements_ratios": "results.material.elemental_composition.atomic_fraction",
+            "chemical_formula_descriptive": "results.material.chemical_formula_descriptive",
+            "chemical_formula_reduced": "results.material.chemical_formula_reduced",
+            "chemical_formula_anonymous": "results.material.chemical_formula_anonymous",
+            "chemical_formula_hill": "results.material.chemical_formula_hill",
+            "elements": "results.material.elements",
+            "nelements": "results.material.n_elements",
+            "nperiodic_dimensions": "results.properties.structures.structure_original.nperiodic_dimensions",
+            "nsites": "results.properties.structures.structure_original.n_sites"
         }
     },
+
+    "provider_fields": {
+        "structures": [
+            "upload_id",
+            "upload_create_time"
+        ]
+    },
+
     "length_aliases": {
         "structures": {
-            "chemsys": "nelements"
+            "cartesian_site_positions": "nsites",
+            "species_at_sites": "nsites"
         }
-    }
+    },
+
+    "page_limit": 100,
+    "page_limit_max": 10000
 }

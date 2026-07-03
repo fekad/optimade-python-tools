@@ -52,10 +52,10 @@ def create_collection(
             config=config,
         )
 
-    if config.database_backend is SupportedBackend.ELASTIC:
-        from optimade.server.entry_collections.elasticsearch import ElasticCollection
+    if config.database_backend is SupportedBackend.NOMAD_GRAPH:
+        from optimade.server.entry_collections.nomad_graph import NomadGraphCollection
 
-        return ElasticCollection(
+        return NomadGraphCollection(
             name=name,
             resource_cls=resource_cls,
             resource_mapper=resource_mapper,
