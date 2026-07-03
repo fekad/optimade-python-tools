@@ -136,7 +136,17 @@ test_query "Provider field equality" "filter=_nomad_upload_id=\"test\"" 200
 test_query "id filter (aliased to entry_id)" "filter=id=\"test\"" 200
 echo ""
 
-echo "10. Complex Nested Queries"
+echo "10. Mandatory-Query Fields"
+echo "--------------------------"
+test_query "last_modified comparison" "filter=last_modified>\"2020-01-01\""
+test_query "elements_ratios HAS with operator" "filter=elements_ratios HAS >0.5"
+# structure_features is served as a constant empty list; filters translate to
+# match-all/match-none constants (see NomadGraphTransformer).
+test_query "structure_features HAS" "filter=structure_features HAS \"disorder\""
+test_query "structure_features LENGTH" "filter=structure_features LENGTH=0"
+echo ""
+
+echo "11. Complex Nested Queries"
 echo "--------------------------"
 test_query "Multi-condition query" "filter=elements HAS ALL \"Si\",\"O\" AND nelements=2 AND nperiodic_dimensions=3"
 test_query "Deep boolean nesting" "filter=((elements HAS \"Si\" OR elements HAS \"Ge\") AND nelements<3) OR (elements HAS \"C\" AND nelements=1)"

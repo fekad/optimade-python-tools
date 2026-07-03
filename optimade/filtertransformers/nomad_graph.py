@@ -36,6 +36,18 @@ class NomadGraphTransformer(BaseTransformer):
         ">=": "gte",
     }
 
+    # `structure_features` is served as a constant empty list (no NOMAD
+    # equivalent exists; NOMAD's own embedded implementation also hardcodes
+    # `[]`). Filters on it are translated consistently with that constant:
+    # criteria that an empty list satisfies match everything, the rest match
+    # nothing. Both constants are always-valid indexed criteria, so they
+    # compose safely inside `and`/`or`/`not`. The bound is -1 rather than 0
+    # because NOMAD's `Range` validation rejects falsy boundary values
+    # ("At least one range boundary must be defined" for a legitimate 0 -
+    # `any([lt, lte, gt, gte])` in nomad/app/v1/models/models.py).
+    _MATCH_ALL = {"results.material.n_elements:gte": -1}
+    _MATCH_NONE = {"results.material.n_elements:lt": -1}
+
     def _field(self, quantity: str | Quantity) -> str:
         """Resolve a `property`-rule result (a `Quantity` or a passed-through
         string, e.g. for another provider's field) to a backend field name.
@@ -49,12 +61,20 @@ class NomadGraphTransformer(BaseTransformer):
 
         return quantity.backend_field  # type: ignore[return-value]
 
+    @staticmethod
+    def _quantity_name(quantity: Quantity | str) -> str:
+        return quantity if isinstance(quantity, str) else quantity.name
+
     def _query_op(
         self, quantity: Quantity | str, op: str, value: Any
     ) -> dict[str, Any]:
         """Build a single-criterion NOMAD query dict for the given quantity,
         comparison operator, and value.
         """
+        if self._quantity_name(quantity) == "structure_features":
+            # An empty list never equals or compares to a scalar value.
+            return dict(self._MATCH_ALL if op == "!=" else self._MATCH_NONE)
+
         field = self._field(quantity)
         qualifier = self.operator_map.get(op)
         if qualifier:
@@ -74,6 +94,10 @@ class NomadGraphTransformer(BaseTransformer):
         """Build a NOMAD query dict for a `HAS`/`HAS ALL`/`HAS ANY`/`HAS ONLY`
         expression.
         """
+        if self._quantity_name(quantity) == "structure_features":
+            # The constant empty list contains nothing.
+            return dict(self._MATCH_NONE)
+
         field = self._field(quantity)
 
         if op == "HAS":
@@ -155,6 +179,20 @@ class NomadGraphTransformer(BaseTransformer):
         op = args[1] if len(args) == 3 else "="
 
         def query(quantity):
+            if self._quantity_name(quantity) == "structure_features":
+                # Evaluate the predicate against the constant length 0.
+                predicates = {
+                    "=": 0 == value,
+                    "!=": 0 != value,
+                    "<": 0 < value,
+                    "<=": 0 <= value,
+                    ">": 0 > value,
+                    ">=": 0 >= value,
+                }
+                return dict(
+                    self._MATCH_ALL if predicates[op] else self._MATCH_NONE
+                )
+
             if isinstance(quantity, str):
                 return self._query_op(quantity, op, value)
 
@@ -184,13 +222,17 @@ class NomadGraphTransformer(BaseTransformer):
         )
 
     def set_op_rhs(self, args: list):
-        """set_op_rhs: HAS ( [ OPERATOR ] value | ALL value_list | ANY value_list | ONLY value_list )"""
+        """set_op_rhs: HAS ( [ OPERATOR ] value | ANY value_list | ALL value_list | ONLY value_list )"""
         values = args[-1]
-        if not isinstance(values, list):
+        if isinstance(values, list):
+            # ALL/ANY/ONLY keyword form: args = [HAS, <keyword>, value_list]
+            set_op = f"HAS {args[1]}"
+        else:
+            # Single-value form, with an optional comparison operator:
+            # args = [HAS, value] or [HAS, <operator>, value]
             op = args[1] if len(args) == 3 else "="
             values = [(op, values)]
-
-        set_op = f"HAS {args[1]}" if len(args) == 3 else "HAS"
+            set_op = "HAS"
         return lambda quantity: self._has_query_op(quantity, set_op, values)
 
     def set_zip_op_rhs(self, args: list):
